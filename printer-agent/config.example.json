@@ -1,0 +1,12 @@
+{
+    "serverUrl": "http://192.168.1.10:26026",
+    "token": "ISI_DENGAN_GUESTBOOK_PRINTER_TOKEN",
+    "pollIntervalMs": 2000,
+    "printer": {
+        "type": "network",
+        "host": "192.168.1.100",
+        "port": 9100,
+        "name": "NAMA_PRINTER",
+        "paperWidth": 32
+    }
+}
