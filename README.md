@@ -64,6 +64,7 @@ Membuat ulang token membuat agent lama berhenti bekerja; unduh dan pasang ulang.
 - **Kamera** di `/kiosk` butuh HTTPS atau `localhost`. Akses lewat alamat IP biasa lewat HTTP akan ditolak browser.
 - **Kunci kiosk** (opsional): jika diaktifkan di Konfigurasi, buka tautan pairing sekali di browser kiosk. Mengaktifkan atau membuat ulang kunci memutus perangkat yang sudah dipasangkan.
 - **Kunjungan kedaluwarsa:** kunjungan menunggu/dilayani dari hari sebelumnya otomatis ditandai kedaluwarsa tiap pukul 00:05 oleh container `scheduler`. Pastikan container ini berjalan.
+- **Production di belakang proxy https** (Cloudflare Tunnel, aaPanel): isi `.env` server dengan `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://domain-anda`, `OCTANE_HTTPS=true`, `SESSION_SECURE_COOKIE=true`, `TRUSTED_PROXIES=*`, serta `VITE_REVERB_HOST=domain-anda`, `VITE_REVERB_PORT=443`, `VITE_REVERB_SCHEME=https`. Variabel `VITE_*` tertanam saat build, jadi jalankan build ulang (`--build`). Tanpa ini login/logout tidak berpindah halaman (redirect http diblokir sebagai mixed content) dan websocket display gagal.
 - **Realtime** (display, antrean) butuh container `reverb`; jika terputus, display tetap memuat ulang data tiap 10 detik.
 - **Upload iklan** sampai 50 MB (batas PHP diatur di `docker/php.ini`).
 - **Face matching** memakai indeks di cache, dibuat saat pencarian pertama setelah data wajah berubah.

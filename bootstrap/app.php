@@ -23,6 +23,17 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // TLS biasanya berakhir di proxy (Cloudflare Tunnel, aaPanel, dsb.); percayai header X-Forwarded-*
+        // agar URL dan redirect memakai skema/host asli (https) dan tidak diblokir sebagai mixed content.
+        $trustedProxies = (string) env('TRUSTED_PROXIES', '*');
+        $middleware->trustProxies(
+            at: $trustedProxies === '*' ? '*' : array_map('trim', explode(',', $trustedProxies)),
+            headers: Request::HEADER_X_FORWARDED_FOR
+                | Request::HEADER_X_FORWARDED_HOST
+                | Request::HEADER_X_FORWARDED_PORT
+                | Request::HEADER_X_FORWARDED_PROTO,
+        );
+
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'kiosk.device' => EnsureKioskDevice::class,
