@@ -19,6 +19,7 @@ class ConfigurationRequest extends FormRequest
         return [
             'institution_name' => ['required', 'string', 'max:100'],
             'ticket_return_seconds' => ['required', 'integer', 'min:3', 'max:60'],
+            'voice_enabled' => ['required', 'boolean'],
             'face_threshold' => ['required', 'numeric', 'min:0.3', 'max:0.7'],
         ];
     }

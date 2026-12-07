@@ -6,6 +6,7 @@ use App\Enums\VisitStatus;
 use App\Models\Advertisement;
 use App\Models\Department;
 use App\Models\Visit;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -13,6 +14,15 @@ use Tests\TestCase;
 class DisplayTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_display_data_reports_whether_voice_is_enabled(): void
+    {
+        $this->getJson(route('display.data'))->assertJsonPath('voice_enabled', true);
+
+        app(SettingsService::class)->set('voice_enabled', '0');
+
+        $this->getJson(route('display.data'))->assertJsonPath('voice_enabled', false);
+    }
 
     public function test_display_page_is_public(): void
     {

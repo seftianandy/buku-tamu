@@ -38,12 +38,33 @@ class ConfigurationTest extends TestCase
             'institution_name' => 'Dinas Contoh',
             'ticket_return_seconds' => 12,
             'face_threshold' => 0.42,
+            'voice_enabled' => false,
         ])->assertRedirect();
 
         $settings = app(SettingsService::class);
         $this->assertSame('Dinas Contoh', $settings->institutionName());
         $this->assertSame(12, $settings->ticketReturnSeconds());
         $this->assertSame(0.42, $settings->faceThreshold());
+        $this->assertFalse($settings->voiceEnabled());
+    }
+
+    public function test_voice_is_enabled_by_default_and_can_be_toggled(): void
+    {
+        $settings = app(SettingsService::class);
+        $this->assertTrue($settings->voiceEnabled());
+
+        $admin = User::factory()->admin()->create();
+        $payload = [
+            'institution_name' => 'Dinas',
+            'ticket_return_seconds' => 8,
+            'face_threshold' => 0.5,
+        ];
+
+        $this->actingAs($admin)->put(route('configuration.update'), $payload + ['voice_enabled' => false])->assertRedirect();
+        $this->assertFalse(app(SettingsService::class)->voiceEnabled());
+
+        $this->actingAs($admin)->put(route('configuration.update'), $payload + ['voice_enabled' => true])->assertRedirect();
+        $this->assertTrue(app(SettingsService::class)->voiceEnabled());
     }
 
     public function test_configuration_is_validated(): void

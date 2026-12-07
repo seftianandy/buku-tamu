@@ -60,6 +60,7 @@ export type DisplayAdvertisement = {
 export type DisplayPayload = {
     departments: DisplayDepartment[];
     advertisements: DisplayAdvertisement[];
+    voice_enabled: boolean;
 };
 
 export type VisitCalledPayload = {

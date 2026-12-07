@@ -13,6 +13,10 @@ return [
         'return_seconds' => (int) env('GUESTBOOK_TICKET_RETURN_SECONDS', 8),
     ],
 
+    'voice' => [
+        'enabled' => (bool) env('GUESTBOOK_VOICE_ENABLED', true),
+    ],
+
     'kiosk' => [
         'key' => env('GUESTBOOK_KIOSK_KEY'),
     ],

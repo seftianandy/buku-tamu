@@ -148,4 +148,20 @@ class VisitServiceTest extends TestCase
 
         app(VisitService::class)->checkIn(Visitor::factory()->create(), $department, 'A', CheckInMethod::Face);
     }
+
+    public function test_queue_number_resets_every_day(): void
+    {
+        $department = Department::factory()->create(['code' => 'HRS']);
+        $service = app(VisitService::class);
+
+        $this->travelTo(now()->setTime(9, 0));
+        $service->checkIn(Visitor::factory()->create(), $department, 'A', CheckInMethod::Face);
+        $second = $service->checkIn(Visitor::factory()->create(), $department, 'B', CheckInMethod::Face);
+
+        $this->travelTo(now()->addDay());
+        $nextDay = $service->checkIn(Visitor::factory()->create(), $department, 'C', CheckInMethod::Face);
+
+        $this->assertSame('HRS-002', $second->queue_label);
+        $this->assertSame('HRS-001', $nextDay->queue_label);
+    }
 }

@@ -26,6 +26,7 @@ class SettingsService
     private const DEFINITIONS = [
         'institution_name' => ['config' => 'guestbook.institution_name', 'secret' => false],
         'ticket_return_seconds' => ['config' => 'guestbook.ticket.return_seconds', 'secret' => false],
+        'voice_enabled' => ['config' => 'guestbook.voice.enabled', 'secret' => false],
         'face_threshold' => ['config' => 'guestbook.face.threshold', 'secret' => false],
         'printer_token' => ['config' => 'guestbook.printer.token', 'secret' => true],
         'kiosk_key' => ['config' => 'guestbook.kiosk.key', 'secret' => true],
@@ -39,6 +40,11 @@ class SettingsService
     public function ticketReturnSeconds(): int
     {
         return max(3, (int) $this->get('ticket_return_seconds'));
+    }
+
+    public function voiceEnabled(): bool
+    {
+        return filter_var($this->get('voice_enabled'), FILTER_VALIDATE_BOOLEAN);
     }
 
     public function faceThreshold(): float

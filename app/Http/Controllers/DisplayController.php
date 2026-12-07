@@ -18,14 +18,14 @@ class DisplayController extends Controller
     public function index(SettingsService $settings): Response
     {
         return Inertia::render('display/index', [
-            'initial' => $this->payload(),
+            'initial' => $this->payload($settings),
             'institution' => $settings->institutionName(),
         ]);
     }
 
-    public function data(): JsonResponse
+    public function data(SettingsService $settings): JsonResponse
     {
-        return response()->json($this->payload());
+        return response()->json($this->payload($settings));
     }
 
     public function advertisementFile(Advertisement $advertisement): BinaryFileResponse
@@ -46,7 +46,7 @@ class DisplayController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function payload(): array
+    private function payload(SettingsService $settings): array
     {
         $today = now()->toDateString();
 
@@ -100,6 +100,7 @@ class DisplayController extends Controller
         return [
             'departments' => $departments,
             'advertisements' => $advertisements,
+            'voice_enabled' => $settings->voiceEnabled(),
         ];
     }
 }

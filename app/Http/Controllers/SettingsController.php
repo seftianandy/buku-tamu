@@ -18,6 +18,7 @@ class SettingsController extends Controller
                 'institution_name' => $settings->institutionName(),
                 'ticket_return_seconds' => $settings->ticketReturnSeconds(),
                 'face_threshold' => $settings->faceThreshold(),
+                'voice_enabled' => $settings->voiceEnabled(),
             ],
             'printerToken' => $settings->printerToken(),
             'kioskKey' => $settings->kioskKey(),
@@ -34,6 +35,7 @@ class SettingsController extends Controller
         $settings->set('institution_name', $data['institution_name']);
         $settings->set('ticket_return_seconds', $data['ticket_return_seconds']);
         $settings->set('face_threshold', $data['face_threshold']);
+        $settings->set('voice_enabled', $data['voice_enabled'] ? '1' : '0');
 
         $this->toastSuccess('Konfigurasi disimpan.');
 

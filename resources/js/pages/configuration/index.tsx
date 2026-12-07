@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -19,6 +20,7 @@ type Props = {
         institution_name: string;
         ticket_return_seconds: number;
         face_threshold: number;
+        voice_enabled: boolean;
     };
     printerToken: string;
     kioskKey: string;
@@ -113,6 +115,33 @@ export default function ConfigurationIndex({
                             </div>
 
                             <div className="grid gap-1.5">
+                                <div className="flex items-center gap-2">
+                                    <Checkbox
+                                        id="voice_enabled"
+                                        checked={form.data.voice_enabled}
+                                        onCheckedChange={(checked) =>
+                                            form.setData(
+                                                'voice_enabled',
+                                                checked === true,
+                                            )
+                                        }
+                                    />
+                                    <Label htmlFor="voice_enabled">
+                                        Suara panggilan antrean
+                                    </Label>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Jika dimatikan, layar display tetap
+                                    menampilkan nomor yang dipanggil tetapi
+                                    tanpa suara. Berlaku dalam sekitar 10 detik
+                                    di layar yang sedang terbuka.
+                                </p>
+                                <InputError
+                                    message={form.errors.voice_enabled}
+                                />
+                            </div>
+
+                            <div className="grid gap-1.5">
                                 <Label htmlFor="face_threshold">
                                     Ambang kecocokan wajah
                                 </Label>
@@ -166,7 +195,11 @@ export default function ConfigurationIndex({
                                     : null
                             }
                             onGenerate={() =>
-                                router.post(regeneratePrinterToken.url(), {}, { preserveScroll: true })
+                                router.post(
+                                    regeneratePrinterToken.url(),
+                                    {},
+                                    { preserveScroll: true },
+                                )
                             }
                         />
 
@@ -184,7 +217,11 @@ export default function ConfigurationIndex({
                                     : null
                             }
                             onGenerate={() =>
-                                router.post(regenerateKioskKey.url(), {}, { preserveScroll: true })
+                                router.post(
+                                    regenerateKioskKey.url(),
+                                    {},
+                                    { preserveScroll: true },
+                                )
                             }
                             onDisable={
                                 kioskKey
@@ -197,7 +234,9 @@ export default function ConfigurationIndex({
                             extra={
                                 kioskPairUrl && (
                                     <div className="grid gap-1.5">
-                                        <Label>Tautan pairing perangkat kiosk</Label>
+                                        <Label>
+                                            Tautan pairing perangkat kiosk
+                                        </Label>
                                         <p className="text-xs text-muted-foreground">
                                             Buka tautan ini sekali di browser
                                             kiosk, lalu gunakan /kiosk seperti

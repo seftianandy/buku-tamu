@@ -26,10 +26,36 @@ function useClock(): Date {
     return now;
 }
 
-function spokenLabel(call: VisitCalledPayload): string {
-    const letters = call.department.code.split('').join(' ');
+const DIGIT_WORDS = [
+    'nol',
+    'satu',
+    'dua',
+    'tiga',
+    'empat',
+    'lima',
+    'enam',
+    'tujuh',
+    'delapan',
+    'sembilan',
+];
 
-    return `Nomor antrean ${letters} ${call.queue_number}, silakan ke ${call.department.name}`;
+/** Eja nomor antrean per karakter: "HRS-001" menjadi "H R S, nol nol satu". */
+function spokenLabel(call: VisitCalledPayload): string {
+    const match = call.queue_label.match(/^(.*?)-?(\d+)$/);
+    const prefix = match ? match[1] : call.department.code;
+    const digits = match
+        ? match[2]
+        : String(call.queue_number).padStart(3, '0');
+    const letters = prefix
+        .replace(/[^A-Za-z0-9]/g, '')
+        .split('')
+        .join(' ');
+    const spokenDigits = digits
+        .split('')
+        .map((digit) => DIGIT_WORDS[Number(digit)])
+        .join(' ');
+
+    return `Nomor antrean ${letters}, ${spokenDigits}, silakan ke ${call.department.name}`;
 }
 
 function playChime(context: AudioContext | null): Promise<void> {
@@ -105,6 +131,7 @@ export default function DisplayIndex({
     const callQueueRef = useRef<VisitCalledPayload[]>([]);
     const speakingRef = useRef(false);
     const audioEnabledRef = useRef(false);
+    const voiceEnabledRef = useRef(initial.voice_enabled);
     const now = useClock();
 
     const refresh = useCallback(async () => {
@@ -133,10 +160,14 @@ export default function DisplayIndex({
 
             setSpeaking(call.queue_label);
 
-            if (audioEnabledRef.current) {
+            if (audioEnabledRef.current && voiceEnabledRef.current) {
                 await playChime(audioContextRef.current);
 
-                for (let index = 0; index < SPEAK_REPEAT; index++) {
+                for (
+                    let index = 0;
+                    index < SPEAK_REPEAT && voiceEnabledRef.current;
+                    index++
+                ) {
                     await speak(spokenLabel(call));
                 }
             } else {
@@ -190,6 +221,14 @@ export default function DisplayIndex({
         audioEnabledRef.current = true;
         setAudioEnabled(true);
     }
+
+    useEffect(() => {
+        voiceEnabledRef.current = payload.voice_enabled;
+
+        if (!payload.voice_enabled) {
+            window.speechSynthesis?.cancel();
+        }
+    }, [payload.voice_enabled]);
 
     const departmentCount = payload.departments.length;
     const marqueeText = `Selamat datang di ${institution}. Silakan ambil nomor antrean di kiosk dan tunggu panggilan Anda pada layar ini. Terima kasih atas kunjungan Anda.`;
@@ -283,7 +322,7 @@ export default function DisplayIndex({
                     </div>
                 </footer>
 
-                {!audioEnabled && (
+                {!audioEnabled && payload.voice_enabled && (
                     <button
                         type="button"
                         onClick={enableAudio}
