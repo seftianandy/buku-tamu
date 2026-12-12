@@ -783,9 +783,13 @@ function reset(): void {
                 >
                     <div class="flex items-center gap-3">
                         <span
-                            class="relative flex size-11 items-center justify-center rounded-xl border border-forest-500/25 bg-gradient-to-b from-forest-500/10 to-lime-700/10 text-forest-700"
+                            class="relative flex size-11 items-center justify-center"
                         >
-                            <KioskIcon name="scan-face" class="size-5" />
+                            <img
+                                src="/logo.webp"
+                                alt=""
+                                class="size-11 rounded-xl object-contain"
+                            />
                             <span
                                 class="absolute -top-0.5 -right-0.5 size-2.5 rounded-full border-2 border-white"
                                 :class="sensorStatus.dot"

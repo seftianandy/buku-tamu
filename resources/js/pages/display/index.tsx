@@ -239,13 +239,20 @@ export default function DisplayIndex({
 
             <div className="flex min-h-dvh w-full flex-col bg-forest-50 text-slate-900 lg:h-dvh lg:overflow-hidden">
                 <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-forest-200 bg-white/80 px-4 py-3 sm:px-8 sm:py-4">
-                    <div className="min-w-0">
-                        <p className="font-mono text-[10px] tracking-[0.3em] text-forest-600 uppercase sm:text-[11px]">
-                            Ruang tunggu
-                        </p>
-                        <h1 className="truncate text-lg font-semibold tracking-[-0.02em] sm:text-2xl">
-                            {institution}
-                        </h1>
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                        <img
+                            src="/logo.webp"
+                            alt=""
+                            className="size-10 shrink-0 rounded-xl object-contain sm:size-14"
+                        />
+                        <div className="min-w-0">
+                            <p className="font-mono text-[10px] tracking-[0.3em] text-forest-600 uppercase sm:text-[11px]">
+                                Ruang tunggu
+                            </p>
+                            <h1 className="truncate text-lg font-semibold tracking-[-0.02em] sm:text-2xl">
+                                {institution}
+                            </h1>
+                        </div>
                     </div>
                     <div className="text-right">
                         <p className="font-mono text-2xl font-semibold tabular-nums sm:text-4xl">

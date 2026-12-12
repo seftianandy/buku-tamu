@@ -1,11 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    ArrowRight,
-    KeyRound,
-    ScanFace,
-    ShieldCheck,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
 import InputError from '@/components/input-error';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
@@ -39,9 +33,11 @@ export default function Login({ status, canResetPassword }: Props) {
 
                 <header className="relative z-10 flex items-center justify-between border-b border-slate-200 px-6 py-5 md:px-10">
                     <Link href={home()} className="flex items-center gap-3">
-                        <span className="flex size-10 items-center justify-center rounded-full border border-forest-500/30 bg-gradient-to-b from-forest-500 to-forest-700 text-white shadow-[0_8px_20px_-8px_rgba(46,102,68,0.6)]">
-                            <ScanFace className="size-5" />
-                        </span>
+                        <img
+                            src="/logo.webp"
+                            alt=""
+                            className="size-10 rounded-xl object-contain"
+                        />
                         <div>
                             <p className="font-mono text-[11px] tracking-[0.32em] text-forest-700 uppercase">
                                 Buku Tamu

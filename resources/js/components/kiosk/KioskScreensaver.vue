@@ -6,7 +6,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import KioskClock from '@/components/kiosk/KioskClock.vue';
-import KioskIcon from '@/components/kiosk/KioskIcon.vue';
 import KioskSpaceBackdrop from '@/components/kiosk/KioskSpaceBackdrop.vue';
 import type { DisplayAdvertisement } from '@/types';
 
@@ -126,13 +125,15 @@ onBeforeUnmount(() => {
             class="relative flex h-full flex-col items-center justify-center gap-6 text-center"
         >
             <KioskSpaceBackdrop />
-            <span
-                class="relative flex size-28 items-center justify-center rounded-full border border-forest-500/30 bg-[radial-gradient(circle_at_50%_30%,rgba(191,217,199,0.7),rgba(255,255,255,1)_72%)] text-forest-700 shadow-[0_0_80px_-12px_rgba(62,127,86,0.45)]"
-            >
+            <span class="relative flex size-32 items-center justify-center">
                 <span
                     class="animate-orbit-slow absolute -inset-4 rounded-full border border-dashed border-forest-500/25"
                 />
-                <KioskIcon name="scan-face" class="size-12" />
+                <img
+                    src="/logo.webp"
+                    alt=""
+                    class="size-32 rounded-3xl object-contain"
+                />
             </span>
             <p
                 class="relative font-mono text-xs tracking-[0.4em] text-forest-700 uppercase"

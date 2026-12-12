@@ -93,11 +93,11 @@ onBeforeUnmount(() => window.clearInterval(pollTimer));
                 class="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6 md:px-10"
             >
                 <div class="flex items-center gap-3">
-                    <span
-                        class="flex size-11 items-center justify-center rounded-xl border border-forest-500/25 bg-gradient-to-b from-forest-500/10 to-lime-700/10 text-forest-700"
-                    >
-                        <KioskIcon name="scan-face" class="size-5" />
-                    </span>
+                    <img
+                        src="/logo.webp"
+                        alt=""
+                        class="size-11 rounded-xl object-contain"
+                    />
                     <div>
                         <p
                             class="font-mono text-[11px] font-semibold tracking-[0.32em] text-forest-700 uppercase"
