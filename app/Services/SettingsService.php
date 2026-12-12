@@ -30,6 +30,7 @@ class SettingsService
         'face_threshold' => ['config' => 'guestbook.face.threshold', 'secret' => false],
         'printer_token' => ['config' => 'guestbook.printer.token', 'secret' => true],
         'kiosk_key' => ['config' => 'guestbook.kiosk.key', 'secret' => true],
+        'kiosk_screensaver_seconds' => ['config' => 'guestbook.kiosk.screensaver_seconds', 'secret' => false],
     ];
 
     public function institutionName(): string
@@ -40,6 +41,14 @@ class SettingsService
     public function ticketReturnSeconds(): int
     {
         return max(3, (int) $this->get('ticket_return_seconds'));
+    }
+
+    /**
+     * Idle time before the kiosk switches to its full-screen screensaver.
+     */
+    public function screensaverSeconds(): int
+    {
+        return min(3600, max(10, (int) $this->get('kiosk_screensaver_seconds')));
     }
 
     public function voiceEnabled(): bool

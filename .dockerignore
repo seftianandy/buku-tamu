@@ -44,3 +44,4 @@ docker-compose.yml
 docker-compose.*.yml
 /public/frankenphp-worker.php
 /public/fonts-manifest.dev.json
+.updater

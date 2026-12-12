@@ -9,41 +9,118 @@ use App\Http\Resources\VisitResource;
 use App\Models\Department;
 use App\Models\Visit;
 use App\Models\Visitor;
+use App\Services\TableExporter;
 use App\Services\VisitService;
+use Generator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VisitorController extends Controller
 {
     public function index(Request $request): Response
     {
-        $visitors = Visitor::query()
-            ->when($request->input('search'), function ($query, string $search): void {
-                $query->where(fn ($query) => $query
-                    ->where('name', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%")
-                    ->orWhere('origin', 'like', "%{$search}%"));
-            })
-            ->withCount([
-                'visits as visits_this_year_count' => fn ($query) => $query->whereBetween('visit_date', [
-                    now()->startOfYear()->toDateString(),
-                    now()->endOfYear()->toDateString(),
-                ]),
-            ])
-            ->withMax('visits as latest_visit_at', 'checked_in_at')
+        $visitors = $this->filteredQuery($request)
             ->latest()
             ->paginate(15)
             ->withQueryString();
 
         return Inertia::render('visitors/index', [
             'visitors' => $visitors,
+            'pdfRowLimit' => TableExporter::PDF_ROW_LIMIT,
             'filters' => $request->only(['search']),
         ]);
+    }
+
+    public function export(Request $request, TableExporter $exporter, string $format): SymfonyResponse
+    {
+        $query = $this->filteredQuery($request)->orderBy('name');
+        $headings = [
+            'No',
+            'Nama',
+            'Telepon',
+            'Email',
+            'Instansi / asal',
+            'Alamat',
+            'Kunjungan '.now()->year,
+            'Terakhir datang',
+            'Terdaftar',
+        ];
+        $filename = 'data-tamu-'.now()->format('Y-m-d');
+        $title = 'Data tamu';
+
+        if ($format === 'pdf') {
+            abort_if(
+                (clone $query)->count() > TableExporter::PDF_ROW_LIMIT,
+                422,
+                'Data terlalu banyak untuk PDF. Persempit pencarian atau gunakan Excel.',
+            );
+
+            $filters = $request->filled('search') ? ['Pencarian "'.$request->string('search').'"'] : [];
+
+            return $exporter->pdf($filename, $title, $headings, $this->visitorRows($query->get()), $filters);
+        }
+
+        return $exporter->excel(
+            $filename,
+            $title,
+            $headings,
+            $this->visitorRows($query->lazy(500)),
+            [6, 26, 16, 26, 26, 32, 14, 16, 14],
+        );
+    }
+
+    /**
+     * @param  iterable<Visitor>  $visitors
+     * @return Generator<int, list<int|string|null>>
+     */
+    private function visitorRows(iterable $visitors): Generator
+    {
+        $number = 0;
+
+        foreach ($visitors as $visitor) {
+            $latestVisit = $visitor->getAttribute('latest_visit_at');
+
+            yield [
+                ++$number,
+                $visitor->name,
+                $visitor->phone,
+                $visitor->email,
+                $visitor->origin,
+                $visitor->address,
+                (int) $visitor->getAttribute('visits_this_year_count'),
+                $latestVisit ? Carbon::parse($latestVisit)->format('d/m/Y H:i') : 'Belum pernah',
+                $visitor->created_at?->format('d/m/Y'),
+            ];
+        }
+    }
+
+    /**
+     * @return Builder<Visitor>
+     */
+    private function filteredQuery(Request $request): Builder
+    {
+        return Visitor::query()
+            ->when($request->input('search'), function (Builder $query, string $search): void {
+                $query->where(fn (Builder $query) => $query
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%")
+                    ->orWhere('origin', 'like', "%{$search}%"));
+            })
+            ->withCount([
+                'visits as visits_this_year_count' => fn (Builder $query) => $query->whereBetween('visit_date', [
+                    now()->startOfYear()->toDateString(),
+                    now()->endOfYear()->toDateString(),
+                ]),
+            ])
+            ->withMax('visits as latest_visit_at', 'checked_in_at');
     }
 
     public function show(Visitor $visitor): Response

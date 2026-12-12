@@ -1,7 +1,9 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Building2,
+    CloudDownload,
     Contact,
+    DatabaseBackup,
     History,
     ImageIcon,
     LayoutGrid,
@@ -24,6 +26,8 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { index as backups } from '@/routes/backups';
+import { index as updates } from '@/routes/updates';
 import { edit as configuration } from '@/routes/configuration';
 import { index as advertisements } from '@/routes/advertisements';
 import { dashboard, display, kiosk } from '@/routes';
@@ -88,6 +92,16 @@ function mainNavItems(isAdmin: boolean): NavItem[] {
                       title: 'Konfigurasi',
                       href: configuration(),
                       icon: Settings,
+                  },
+                  {
+                      title: 'Backup & restore',
+                      href: backups(),
+                      icon: DatabaseBackup,
+                  },
+                  {
+                      title: 'Pembaruan aplikasi',
+                      href: updates(),
+                      icon: CloudDownload,
                   },
                   {
                       title: 'Pengguna',

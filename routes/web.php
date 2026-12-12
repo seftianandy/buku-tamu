@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdvertisementController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DisplayController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\KioskController;
 use App\Http\Controllers\PrinterAgentController;
 use App\Http\Controllers\QueueController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\UpdateController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VisitController;
 use App\Http\Controllers\VisitorController;
@@ -53,10 +55,15 @@ Route::middleware(['auth', 'verified', 'staff.department'])->group(function () {
     Route::post('queue/{visit}/complete', [QueueController::class, 'complete'])->name('queue.complete');
 
     Route::get('visits', [VisitController::class, 'index'])->name('visits.index');
-    Route::get('visits/export', [VisitController::class, 'export'])->name('visits.export');
+    Route::get('visits/export/{format}', [VisitController::class, 'export'])
+        ->whereIn('format', ['xlsx', 'pdf'])
+        ->name('visits.export');
 
     Route::middleware('admin')->group(function () {
         Route::get('visitors', [VisitorController::class, 'index'])->name('visitors.index');
+        Route::get('visitors/export/{format}', [VisitorController::class, 'export'])
+            ->whereIn('format', ['xlsx', 'pdf'])
+            ->name('visitors.export');
         Route::get('visitors/{visitor}', [VisitorController::class, 'show'])->name('visitors.show');
         Route::patch('visitors/{visitor}', [VisitorController::class, 'update'])->name('visitors.update');
         Route::delete('visitors/{visitor}', [VisitorController::class, 'destroy'])->name('visitors.destroy');
@@ -74,6 +81,22 @@ Route::middleware(['auth', 'verified', 'staff.department'])->group(function () {
         Route::get('printer-agent', [PrinterAgentController::class, 'index'])->name('printer-agent.index');
         Route::get('printer-agent/download', [PrinterAgentController::class, 'download'])->name('printer-agent.download');
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+
+        Route::middleware('password.confirm')->prefix('backups')->name('backups.')->group(function () {
+            Route::get('/', [BackupController::class, 'index'])->name('index');
+            Route::post('/', [BackupController::class, 'store'])->name('store');
+            Route::post('upload', [BackupController::class, 'upload'])->name('upload');
+            Route::get('{backup}/download', [BackupController::class, 'download'])->name('download');
+            Route::post('{backup}/restore', [BackupController::class, 'restore'])->name('restore');
+            Route::delete('{backup}', [BackupController::class, 'destroy'])->name('destroy');
+        });
+
+        Route::middleware('password.confirm')->prefix('updates')->name('updates.')->group(function () {
+            Route::get('/', [UpdateController::class, 'index'])->name('index');
+            Route::post('check', [UpdateController::class, 'check'])->name('check');
+            Route::get('status', [UpdateController::class, 'status'])->name('status');
+            Route::post('/', [UpdateController::class, 'store'])->name('store');
+        });
     });
 });
 

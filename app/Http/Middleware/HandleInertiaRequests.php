@@ -2,8 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -15,6 +18,39 @@ class HandleInertiaRequests extends Middleware
      * @var string
      */
     protected $rootView = 'app';
+
+    /**
+     * Routes rendered by the standalone Vue kiosk app instead of the React app.
+     *
+     * @var list<string>
+     */
+    private const KIOSK_ROUTES = ['kiosk', 'kiosk.status'];
+
+    /**
+     * Inertia visits coming from the React app cannot render the Vue kiosk
+     * pages, so they are turned into a full page load of the kiosk root view.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        if ($request->inertia() && $request->isMethod('GET') && $this->isKioskRequest($request)) {
+            return Inertia::location($request->fullUrl());
+        }
+
+        return parent::handle($request, $next);
+    }
+
+    /**
+     * Determine the root template that is loaded on the first page visit.
+     */
+    public function rootView(Request $request): string
+    {
+        return $this->isKioskRequest($request) ? 'kiosk' : $this->rootView;
+    }
+
+    private function isKioskRequest(Request $request): bool
+    {
+        return $request->routeIs(self::KIOSK_ROUTES);
+    }
 
     /**
      * Determines the current asset version.

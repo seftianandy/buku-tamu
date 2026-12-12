@@ -34,6 +34,22 @@ class Advertisement extends Model
     }
 
     /**
+     * Public payload for the waiting-room display and the kiosk screensaver.
+     *
+     * @return array{id: int, title: string, type: string, url: string, duration_seconds: int}
+     */
+    public function toDisplayArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'title' => $this->title,
+            'type' => $this->type->value,
+            'url' => route('display.ads.file', $this, absolute: false),
+            'duration_seconds' => $this->duration_seconds,
+        ];
+    }
+
+    /**
      * @param  Builder<Advertisement>  $query
      */
     #[Scope]

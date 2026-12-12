@@ -17,6 +17,7 @@ class SettingsController extends Controller
             'settings' => [
                 'institution_name' => $settings->institutionName(),
                 'ticket_return_seconds' => $settings->ticketReturnSeconds(),
+                'kiosk_screensaver_seconds' => $settings->screensaverSeconds(),
                 'face_threshold' => $settings->faceThreshold(),
                 'voice_enabled' => $settings->voiceEnabled(),
             ],
@@ -34,6 +35,7 @@ class SettingsController extends Controller
 
         $settings->set('institution_name', $data['institution_name']);
         $settings->set('ticket_return_seconds', $data['ticket_return_seconds']);
+        $settings->set('kiosk_screensaver_seconds', $data['kiosk_screensaver_seconds']);
         $settings->set('face_threshold', $data['face_threshold']);
         $settings->set('voice_enabled', $data['voice_enabled'] ? '1' : '0');
 

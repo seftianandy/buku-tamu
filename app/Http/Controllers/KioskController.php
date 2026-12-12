@@ -8,6 +8,7 @@ use App\Http\Requests\KioskCheckInRequest;
 use App\Http\Requests\KioskRecognizeRequest;
 use App\Http\Requests\KioskRegisterRequest;
 use App\Http\Resources\VisitResource;
+use App\Models\Advertisement;
 use App\Models\Department;
 use App\Models\PrintJob;
 use App\Models\Visit;
@@ -33,6 +34,15 @@ class KioskController extends Controller
         return Inertia::render('kiosk/index', [
             'paired' => $settings->isKioskPaired($request),
             'ticketReturnSeconds' => $settings->ticketReturnSeconds(),
+            'screensaverSeconds' => $settings->screensaverSeconds(),
+            'institution' => $settings->institutionName(),
+            'advertisements' => Advertisement::query()
+                ->active()
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Advertisement $advertisement): array => $advertisement->toDisplayArray())
+                ->values(),
             'departments' => Department::query()
                 ->active()
                 ->orderBy('name')

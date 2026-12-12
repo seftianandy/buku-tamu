@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Models\Advertisement;
 use App\Models\Department;
 use App\Models\Visit;
 use App\Models\Visitor;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class KioskTest extends TestCase
@@ -172,5 +175,51 @@ class KioskTest extends TestCase
         ])->assertStatus(409);
 
         $this->assertSame(1, Visit::query()->where('visitor_id', $visitor->id)->count());
+    }
+
+    public function test_kiosk_pages_render_with_the_vue_root_view(): void
+    {
+        $visit = Visit::factory()->create();
+
+        $this->get(route('kiosk'))
+            ->assertOk()
+            ->assertViewIs('kiosk')
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('kiosk/index'));
+
+        $this->get(route('kiosk.status', $visit->public_token))
+            ->assertOk()
+            ->assertViewIs('kiosk')
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('kiosk/status'));
+    }
+
+    public function test_kiosk_receives_screensaver_settings_and_only_active_advertisements(): void
+    {
+        app(SettingsService::class)->set('kiosk_screensaver_seconds', 45);
+        $second = Advertisement::factory()->create(['title' => 'Kedua', 'sort_order' => 2]);
+        $first = Advertisement::factory()->create(['title' => 'Pertama', 'sort_order' => 1]);
+        Advertisement::factory()->create(['title' => 'Nonaktif', 'is_active' => false]);
+
+        $this->get(route('kiosk'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('kiosk/index')
+                ->where('screensaverSeconds', 45)
+                ->has('institution')
+                ->has('advertisements', 2)
+                ->where('advertisements.0.id', $first->id)
+                ->where('advertisements.0.url', route('display.ads.file', $first, absolute: false))
+                ->where('advertisements.1.id', $second->id));
+    }
+
+    public function test_admin_pages_keep_the_react_root_view(): void
+    {
+        $this->get(route('login'))->assertOk()->assertViewIs('app');
+    }
+
+    public function test_inertia_visits_to_the_kiosk_force_a_full_page_load(): void
+    {
+        $this->get(route('kiosk'), ['X-Inertia' => 'true'])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('kiosk'));
     }
 }

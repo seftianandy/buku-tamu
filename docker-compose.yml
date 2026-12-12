@@ -120,6 +120,8 @@ services:
             - '${APP_PORT}:${APP_CONTAINER_PORT}'
         volumes:
             - app_storage:/app/storage
+            # Shared with docker/update.sh on the host (update requests & progress).
+            - ./.updater:/app/.updater:Z
         depends_on:
             postgres:
                 condition: service_healthy

@@ -1,7 +1,13 @@
-@import "tailwindcss";
+/*
+ * Automatic source detection is off: in the Podman/Docker dev container every
+ * rescan of the whole project over the bind mount took seconds. Only the
+ * folders that contain class names are scanned.
+ */
+@import 'tailwindcss' source(none);
 
-@import "tw-animate-css";
+@import 'tw-animate-css';
 
+@source '../js';
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
@@ -9,8 +15,25 @@
 
 @theme {
     --font-sans:
-        "Instrument Sans", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
-        "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    --color-forest-50: #f2f7f3;
+    --color-forest-100: #e0ede3;
+    --color-forest-200: #bfd9c7;
+    --color-forest-300: #93bea2;
+    --color-forest-400: #5f9b74;
+    --color-forest-500: #3e7f56;
+    --color-forest-600: #2e6644;
+    --color-forest-700: #255238;
+    --color-forest-800: #1f422e;
+    --color-forest-900: #1a3727;
+    --color-forest-950: #0c1f15;
+    --color-space-950: #03060f;
+    --color-space-900: #070c1c;
+    --color-space-800: #0c1429;
+    --color-space-700: #142042;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -155,4 +178,109 @@
     display: flex;
     width: max-content;
     animation: marquee 28s linear infinite;
+}
+
+/*
+ * Kiosk motion. Only transform and opacity are animated so every animation
+ * runs on the compositor; nothing here triggers layout or repaints blurs.
+ */
+@keyframes orbit-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes orbit-spin-reverse {
+    to {
+        transform: rotate(-360deg);
+    }
+}
+
+@keyframes scan-sweep {
+    0% {
+        transform: translate3d(0, 0, 0);
+        opacity: 0;
+    }
+
+    15%,
+    85% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate3d(0, 76%, 0);
+        opacity: 0;
+    }
+}
+
+@keyframes hud-enter {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 10px, 0);
+    }
+
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+    }
+}
+
+@keyframes pulse-ring {
+    0% {
+        transform: scale(0.94);
+        opacity: 0.6;
+    }
+
+    70%,
+    100% {
+        transform: scale(1.2);
+        opacity: 0;
+    }
+}
+
+@keyframes signal-blink {
+    0%,
+    100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.25;
+    }
+}
+
+.animate-orbit-slow {
+    animation: orbit-spin 60s linear infinite;
+}
+
+.animate-orbit-reverse {
+    animation: orbit-spin-reverse 24s linear infinite;
+}
+
+/* Wrapper as tall as the viewport; it slides down so its top edge sweeps the frame. */
+.animate-scan-sweep {
+    animation: scan-sweep 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-hud-enter {
+    animation: hud-enter 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pulse-ring {
+    animation: pulse-ring 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+.animate-signal-blink {
+    animation: signal-blink 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-orbit-slow,
+    .animate-orbit-reverse,
+    .animate-scan-sweep,
+    .animate-hud-enter,
+    .animate-pulse-ring,
+    .animate-signal-blink {
+        animation: none !important;
+    }
 }

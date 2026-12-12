@@ -19,6 +19,7 @@ type Props = {
     settings: {
         institution_name: string;
         ticket_return_seconds: number;
+        kiosk_screensaver_seconds: number;
         face_threshold: number;
         voice_enabled: boolean;
     };
@@ -111,6 +112,34 @@ export default function ConfigurationIndex({
                                 </p>
                                 <InputError
                                     message={form.errors.ticket_return_seconds}
+                                />
+                            </div>
+
+                            <div className="grid gap-1.5">
+                                <Label htmlFor="kiosk_screensaver_seconds">
+                                    Screensaver kiosk (detik)
+                                </Label>
+                                <Input
+                                    id="kiosk_screensaver_seconds"
+                                    type="number"
+                                    min={10}
+                                    max={3600}
+                                    value={form.data.kiosk_screensaver_seconds}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'kiosk_screensaver_seconds',
+                                            Number(event.target.value),
+                                        )
+                                    }
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                    Kiosk menampilkan iklan layar penuh setelah
+                                    tidak ada aktivitas selama waktu ini.
+                                </p>
+                                <InputError
+                                    message={
+                                        form.errors.kiosk_screensaver_seconds
+                                    }
                                 />
                             </div>
 

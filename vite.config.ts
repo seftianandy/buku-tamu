@@ -3,6 +3,7 @@ import { wayfinder } from "@laravel/vite-plugin-wayfinder";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import vue from "@vitejs/plugin-vue";
 import laravel from "laravel-vite-plugin";
 import { bunny } from "laravel-vite-plugin/fonts";
 import { defineConfig, lazyPlugins } from "vite-plus";
@@ -10,10 +11,22 @@ import { defineConfig, lazyPlugins } from "vite-plus";
 const skipWayfinder = process.env.SKIP_WAYFINDER === "true";
 const usePolling = process.env.VITE_USE_POLLING === "true";
 
+// The kiosk is a Vue app: keep the React Compiler away from Vue SFCs (whose
+// script blocks end in `lang.ts`) and Vue composables.
+const vueKioskFiles = [
+    /\.vue(?:$|\?)/,
+    /resources\/js\/kiosk\.ts$/,
+    /resources\/js\/lib\/face-scanner\.ts$/,
+];
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
-            input: ["resources/css/app.css", "resources/js/app.tsx"],
+            input: [
+                "resources/css/app.css",
+                "resources/js/app.tsx",
+                "resources/js/kiosk.ts",
+            ],
             refresh: true,
             fonts: [
                 bunny("Instrument Sans", {
@@ -23,7 +36,16 @@ export default defineConfig({
         }),
         inertia(),
         react(),
+        vue({
+            template: {
+                transformAssetUrls: {
+                    base: null,
+                    includeAbsolute: false,
+                },
+            },
+        }),
         babel({
+            exclude: [/[\/\\]node_modules[\/\\]/, ...vueKioskFiles],
             presets: [reactCompilerPreset()],
         }),
         tailwindcss(),

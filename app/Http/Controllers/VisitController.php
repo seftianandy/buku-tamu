@@ -2,16 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\CheckInMethod;
 use App\Enums\VisitStatus;
 use App\Http\Resources\VisitResource;
 use App\Models\Department;
 use App\Models\Visit;
+use App\Services\TableExporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use RuntimeException;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class VisitController extends Controller
 {
@@ -33,59 +34,109 @@ class VisitController extends Controller
             'departments' => $user->isAdmin()
                 ? Department::query()->orderBy('name')->get(['id', 'name', 'code'])
                 : [],
+            'pdfRowLimit' => TableExporter::PDF_ROW_LIMIT,
             'statuses' => array_map(fn (VisitStatus $status) => $status->value, VisitStatus::cases()),
         ]);
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request, TableExporter $exporter, string $format): SymfonyResponse
     {
-        $visits = $this->filteredQuery($request)
+        $query = $this->filteredQuery($request)
             ->with(['visitor', 'department'])
-            ->orderBy('checked_in_at')
-            ->lazy(500);
+            ->orderBy('checked_in_at');
 
-        return response()->streamDownload(function () use ($visits): void {
-            $output = fopen('php://output', 'w');
+        $headings = [
+            'No',
+            'Tanggal',
+            'Nomor antrean',
+            'Nama',
+            'Telepon',
+            'Instansi',
+            'Keperluan',
+            'Department',
+            'Status',
+            'Metode',
+            'Check-in',
+            'Selesai',
+        ];
+        $filename = 'riwayat-kunjungan-'.now()->format('Y-m-d');
+        $title = 'Riwayat kunjungan';
 
-            if ($output === false) {
-                throw new RuntimeException('Unable to open CSV output stream.');
+        if ($format === 'pdf') {
+            abort_if(
+                (clone $query)->count() > TableExporter::PDF_ROW_LIMIT,
+                422,
+                'Data terlalu banyak untuk PDF. Persempit filter atau gunakan Excel.',
+            );
+
+            return $exporter->pdf($filename, $title, $headings, $this->visitRows($query->get()), $this->filterLabels($request));
+        }
+
+        return $exporter->excel(
+            $filename,
+            $title,
+            $headings,
+            $this->visitRows($query->lazy(500)),
+            [6, 12, 14, 24, 16, 24, 32, 20, 12, 10, 18, 18],
+        );
+    }
+
+    /**
+     * @param  iterable<Visit>  $visits
+     * @return \Generator<int, list<int|string|null>>
+     */
+    private function visitRows(iterable $visits): \Generator
+    {
+        $number = 0;
+
+        foreach ($visits as $visit) {
+            yield [
+                ++$number,
+                $visit->visit_date->format('d/m/Y'),
+                $visit->queue_label,
+                $visit->visitor->name,
+                $visit->visitor->phone,
+                $visit->visitor->origin,
+                $visit->purpose,
+                $visit->department->name,
+                $visit->status->label(),
+                $visit->check_in_method === CheckInMethod::Face ? 'Wajah' : 'Manual',
+                $visit->checked_in_at->format('d/m/Y H:i'),
+                $visit->completed_at?->format('d/m/Y H:i'),
+            ];
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function filterLabels(Request $request): array
+    {
+        $labels = [];
+
+        if ($request->integer('year')) {
+            $labels[] = 'Tahun '.$request->integer('year');
+        }
+
+        $status = VisitStatus::tryFrom((string) $request->input('status'));
+
+        if ($status) {
+            $labels[] = 'Status '.$status->label();
+        }
+
+        if ($request->user()->isAdmin() && $request->integer('department_id')) {
+            $department = Department::query()->find($request->integer('department_id'));
+
+            if ($department) {
+                $labels[] = 'Department '.$department->name;
             }
+        }
 
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, [
-                'Tanggal',
-                'Nomor Antrean',
-                'Nama',
-                'Telepon',
-                'Instansi',
-                'Keperluan',
-                'Department',
-                'Status',
-                'Metode',
-                'Check-in',
-                'Selesai',
-            ]);
+        if ($request->filled('search')) {
+            $labels[] = 'Pencarian "'.$request->string('search').'"';
+        }
 
-            foreach ($visits as $visit) {
-                fputcsv($output, [
-                    $visit->visit_date->toDateString(),
-                    $visit->queue_label,
-                    $visit->visitor->name,
-                    $visit->visitor->phone,
-                    $visit->visitor->origin,
-                    $visit->purpose,
-                    $visit->department->name,
-                    $visit->status->label(),
-                    $visit->check_in_method->value,
-                    $visit->checked_in_at->toDateTimeString(),
-                    $visit->completed_at?->toDateTimeString(),
-                ]);
-            }
-
-            fclose($output);
-        }, 'kunjungan-'.now()->format('Y-m-d').'.csv', [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        return $labels;
     }
 
     /**

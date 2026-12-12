@@ -1,0 +1,14 @@
+[Unit]
+Description=Buku Tamu updater (installs releases requested from the admin panel)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Change to the absolute path of the repository on this server.
+WorkingDirectory=/opt/buku-tamu
+ExecStart=/bin/sh docker/update.sh --if-requested
+# Rootless podman: install as a user unit (~/.config/systemd/user/) instead
+# and remove the User= line.
+User=root
+TimeoutStartSec=3600

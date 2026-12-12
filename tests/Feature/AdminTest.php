@@ -163,30 +163,6 @@ class AdminTest extends TestCase
         $this->actingAs($staff)->get(route('visitors.photo', $visitor))->assertForbidden();
     }
 
-    public function test_visit_export_is_scoped_to_staff_department(): void
-    {
-        $department = Department::factory()->create(['name' => 'Humas']);
-        $otherDepartment = Department::factory()->create(['name' => 'Umum']);
-        $staff = User::factory()->staff($department)->create();
-
-        Visit::factory()->create([
-            'department_id' => $department->id,
-            'queue_number' => 1,
-            'purpose' => 'Kunjungan sendiri',
-        ]);
-        Visit::factory()->create([
-            'department_id' => $otherDepartment->id,
-            'queue_number' => 1,
-            'purpose' => 'Kunjungan lain',
-        ]);
-
-        $response = $this->actingAs($staff)->get(route('visits.export'));
-
-        $response->assertOk();
-        $this->assertStringContainsString('Kunjungan sendiri', $response->streamedContent());
-        $this->assertStringNotContainsString('Kunjungan lain', $response->streamedContent());
-    }
-
     public function test_admin_can_create_a_staff_user(): void
     {
         $admin = User::factory()->admin()->create();

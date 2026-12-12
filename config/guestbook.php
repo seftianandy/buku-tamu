@@ -19,6 +19,7 @@ return [
 
     'kiosk' => [
         'key' => env('GUESTBOOK_KIOSK_KEY'),
+        'screensaver_seconds' => (int) env('GUESTBOOK_KIOSK_SCREENSAVER_SECONDS', 60),
     ],
 
     'printer' => [

@@ -1,12 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    ArrowDownToLine,
-    ChevronLeft,
-    ChevronRight,
-    Filter,
-    Search,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Filter, Search } from 'lucide-react';
 import { useState } from 'react';
+import ExportButtons from '@/components/export-buttons';
 import { Button } from '@/components/ui/button';
 import { index as visitsRoute } from '@/routes/visits';
 import { exportMethod } from '@/routes/visits';
@@ -67,12 +62,14 @@ export default function VisitsIndex({
     years,
     departments,
     statuses,
+    pdfRowLimit,
 }: {
     visits: Paginator;
     filters: Filters;
     years: number[];
     departments: Department[];
     statuses: string[];
+    pdfRowLimit: number;
 }) {
     const [search, setSearch] = useState(filters.search ?? '');
 
@@ -84,9 +81,7 @@ export default function VisitsIndex({
         });
     }
 
-    const exportUrl = exportMethod.url({
-        query: cleanFilters({ ...filters, search }),
-    });
+    const exportQuery = cleanFilters(filters);
 
     return (
         <>
@@ -105,13 +100,14 @@ export default function VisitsIndex({
                             {visits.total} kunjungan tercatat.
                         </p>
                     </div>
-                    <a
-                        href={exportUrl}
-                        className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-foreground px-5 text-sm font-medium text-background transition hover:bg-foreground/85"
-                    >
-                        <ArrowDownToLine className="size-4" />
-                        Unduh CSV
-                    </a>
+                    <ExportButtons
+                        excelUrl={exportMethod.url('xlsx', {
+                            query: exportQuery,
+                        })}
+                        pdfUrl={exportMethod.url('pdf', { query: exportQuery })}
+                        total={visits.total}
+                        pdfRowLimit={pdfRowLimit}
+                    />
                 </section>
 
                 <section className="rounded-2xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">

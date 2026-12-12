@@ -37,6 +37,7 @@ class ConfigurationTest extends TestCase
         $this->actingAs($admin)->put(route('configuration.update'), [
             'institution_name' => 'Dinas Contoh',
             'ticket_return_seconds' => 12,
+            'kiosk_screensaver_seconds' => 90,
             'face_threshold' => 0.42,
             'voice_enabled' => false,
         ])->assertRedirect();
@@ -44,6 +45,7 @@ class ConfigurationTest extends TestCase
         $settings = app(SettingsService::class);
         $this->assertSame('Dinas Contoh', $settings->institutionName());
         $this->assertSame(12, $settings->ticketReturnSeconds());
+        $this->assertSame(90, $settings->screensaverSeconds());
         $this->assertSame(0.42, $settings->faceThreshold());
         $this->assertFalse($settings->voiceEnabled());
     }
@@ -57,6 +59,7 @@ class ConfigurationTest extends TestCase
         $payload = [
             'institution_name' => 'Dinas',
             'ticket_return_seconds' => 8,
+            'kiosk_screensaver_seconds' => 60,
             'face_threshold' => 0.5,
         ];
 
@@ -74,8 +77,17 @@ class ConfigurationTest extends TestCase
         $this->actingAs($admin)->put(route('configuration.update'), [
             'institution_name' => '',
             'ticket_return_seconds' => 1,
+            'kiosk_screensaver_seconds' => 5,
             'face_threshold' => 0.9,
-        ])->assertSessionHasErrors(['institution_name', 'ticket_return_seconds', 'face_threshold']);
+        ])->assertSessionHasErrors(['institution_name', 'ticket_return_seconds', 'kiosk_screensaver_seconds', 'face_threshold']);
+
+        $this->actingAs($admin)->put(route('configuration.update'), [
+            'institution_name' => 'Dinas',
+            'ticket_return_seconds' => 8,
+            'kiosk_screensaver_seconds' => 3601,
+            'face_threshold' => 0.5,
+            'voice_enabled' => true,
+        ])->assertSessionHasErrors(['kiosk_screensaver_seconds']);
     }
 
     public function test_printer_token_is_generated_encrypted_and_replaced_on_regeneration(): void

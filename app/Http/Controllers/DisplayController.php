@@ -88,13 +88,7 @@ class DisplayController extends Controller
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
-            ->map(fn (Advertisement $advertisement): array => [
-                'id' => $advertisement->id,
-                'title' => $advertisement->title,
-                'type' => $advertisement->type->value,
-                'url' => route('display.ads.file', $advertisement, absolute: false),
-                'duration_seconds' => $advertisement->duration_seconds,
-            ])
+            ->map(fn (Advertisement $advertisement): array => $advertisement->toDisplayArray())
             ->values();
 
         return [
