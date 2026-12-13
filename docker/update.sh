@@ -248,6 +248,8 @@ step "Migrasi database"
 run $COMPOSE --profile prod exec -T app php artisan migrate --force --no-interaction
 # shellcheck disable=SC2086
 run $COMPOSE --profile prod exec -T app php artisan optimize --no-interaction
+# shellcheck disable=SC2086
+run $COMPOSE --profile prod exec -T app php artisan faces:warm --no-interaction
 
 [ "$DRY_RUN" = true ] || rm -f "$STATE_DIR/request.json"
 write_status success "Selesai" "Aplikasi diperbarui ke $TAG."

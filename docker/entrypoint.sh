@@ -48,4 +48,9 @@ if [ "${OPTIMIZE_APP:-false}" = "true" ]; then
     php artisan optimize --no-interaction
 fi
 
+# Prod: bangun cache indeks wajah sekali saat start (hanya di service yang menjalankan migrasi).
+if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
+    php artisan faces:warm --no-interaction || true
+fi
+
 exec "$@"

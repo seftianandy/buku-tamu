@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\WarmFaceIndex;
 use App\Models\Visitor;
 use App\Services\FaceRecognitionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
@@ -68,5 +70,30 @@ class FaceIndexTest extends TestCase
 
         config(['guestbook.face.threshold' => 0.5]);
         $this->assertNotNull(app(FaceRecognitionService::class)->match([$probe]));
+    }
+
+    public function test_warm_command_builds_the_index_and_fresh_rebuilds_it(): void
+    {
+        Visitor::factory()->count(2)->create(['face_descriptors' => [$this->descriptor(0.2)]]);
+        Cache::forget(FaceRecognitionService::INDEX_CACHE_KEY);
+
+        $this->artisan('faces:warm')
+            ->expectsOutputToContain('Indeks wajah siap: 2 tamu')
+            ->assertSuccessful();
+        $this->assertTrue(Cache::has(FaceRecognitionService::INDEX_CACHE_KEY));
+
+        Cache::put(FaceRecognitionService::INDEX_CACHE_KEY, [], 60);
+        $this->artisan('faces:warm', ['--fresh' => true])
+            ->expectsOutputToContain('2 tamu')
+            ->assertSuccessful();
+    }
+
+    public function test_invalidating_the_index_queues_a_rebuild_after_the_response(): void
+    {
+        Bus::fake();
+
+        FaceRecognitionService::forgetIndex();
+
+        Bus::assertDispatchedAfterResponse(WarmFaceIndex::class);
     }
 }

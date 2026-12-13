@@ -1,4 +1,4 @@
-import * as faceapi from '@vladmandic/face-api';
+import { loadFaceApi } from '@/lib/face-api';
 
 /** Ukuran input detektor untuk pengecekan posisi (lebih kecil = lebih cepat). */
 export const GUIDE_INPUT_SIZE = 224;
@@ -17,6 +17,7 @@ type Box = { x: number; y: number; width: number; height: number };
  */
 export async function warmUpFaceModels(): Promise<void> {
     try {
+        const faceapi = await loadFaceApi();
         const canvas = document.createElement('canvas');
         canvas.width = CAPTURE_INPUT_SIZE;
         canvas.height = CAPTURE_INPUT_SIZE;

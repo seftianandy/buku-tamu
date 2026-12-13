@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\WarmFaceIndex;
 use App\Models\Visitor;
 use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
@@ -58,9 +59,24 @@ class FaceRecognitionService
         return Visitor::query()->select(['id', 'name', 'origin'])->find($bestVisitorId);
     }
 
+    /**
+     * Makes sure the face index is cached.
+     *
+     * @return int Number of visitors in the index.
+     */
+    public function warmIndex(): int
+    {
+        return count($this->index());
+    }
+
+    /**
+     * Drops the cached index and rebuilds it once the response has been sent.
+     */
     public static function forgetIndex(): void
     {
         Cache::forget(self::INDEX_CACHE_KEY);
+
+        WarmFaceIndex::dispatchAfterResponse();
     }
 
     /**
@@ -79,7 +95,7 @@ class FaceRecognitionService
                 ->cursor()
                 ->each(function (Visitor $visitor) use (&$index): void {
                     foreach ($visitor->face_descriptors as $descriptor) {
-                        if (is_array($descriptor) && count($descriptor) === 128) {
+                        if (count($descriptor) === 128) {
                             $index[$visitor->id][] = base64_encode(pack('g*', ...array_map('floatval', $descriptor)));
                         }
                     }

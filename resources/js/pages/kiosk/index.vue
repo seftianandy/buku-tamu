@@ -100,8 +100,6 @@ const TICKET_IDLE_TIMEOUT_MS = 30_000;
 const TICKET_DECLINED_TIMEOUT_MS = 1_500;
 const RECOGNIZE_FRAMES = 3;
 const REGISTRATION_SAMPLES = 3;
-const ORBIT_LOCK_RADIUS = 108;
-const ORBIT_LOCK_CIRCUMFERENCE = 2 * Math.PI * ORBIT_LOCK_RADIUS;
 
 const stepTitles: Record<Step, string> = {
     welcome: 'Mulai kunjungan',
@@ -165,6 +163,8 @@ const registerForm = useTemplateRef<HTMLFormElement>('registerForm');
 const scanner = useFaceScanner(video, canvas);
 const {
     backend,
+    initMs,
+    lastScanMs,
     modelsReady,
     modelError,
     cameraReady,
@@ -190,12 +190,6 @@ const capturing = ref(false);
 let autoScanTriggered = false;
 
 const isFaceLocked = computed(() => holdProgress.value > 0);
-const lockStrokeOffset = computed(
-    () =>
-        ORBIT_LOCK_CIRCUMFERENCE *
-        (1 - Math.min(1, Math.max(0, holdProgress.value))),
-);
-const holdPercent = computed(() => Math.round(holdProgress.value * 100));
 /** Keyboard legend in the console footer for the current step. */
 const keyboardHint = computed<{ enter: string; escape?: string } | null>(() => {
     switch (step.value) {
@@ -248,28 +242,37 @@ const missionIndex = computed(() => {
 
 const sensorStatus = computed(() => {
     if (modelError.value) {
-        return { label: 'Sensor offline', dot: 'bg-rose-400' };
+        return {
+            label: 'Sensor offline',
+            detail: 'Model wajah gagal dimuat.',
+            dot: 'bg-rose-400',
+        };
     }
 
     if (modelsReady.value) {
+        const engine = backend.value === 'cpu' ? 'CPU' : 'GPU';
+        const scan =
+            lastScanMs.value === null
+                ? ''
+                : ` · ${(lastScanMs.value / 1_000).toFixed(1)} dtk`;
+
         return {
-            label:
-                backend.value === 'cpu'
-                    ? 'Biometrik aktif · CPU'
-                    : 'Biometrik aktif · GPU',
-            dot: 'bg-emerald-400',
+            label: `Biometrik aktif · ${engine}${scan}`,
+            detail: `Mesin ${engine}. Sensor siap dalam ${((initMs.value ?? 0) / 1_000).toFixed(1)} dtk${
+                lastScanMs.value === null
+                    ? '.'
+                    : `; pemindaian terakhir ${lastScanMs.value} ms.`
+            }`,
+            dot: backend.value === 'cpu' ? 'bg-amber-400' : 'bg-emerald-400',
         };
     }
 
     return {
         label: 'Kalibrasi sensor',
+        detail: 'Model wajah sedang dimuat.',
         dot: 'animate-signal-blink bg-amber-400',
     };
 });
-
-const bracketClass = computed(() =>
-    isFaceLocked.value ? 'border-emerald-500' : 'border-forest-500/80',
-);
 
 const visitorInitials = computed(() =>
     (matched.value?.name ?? '')
@@ -810,6 +813,7 @@ function reset(): void {
                     <div class="flex items-center gap-3 sm:gap-5">
                         <div
                             class="hidden items-center gap-2.5 rounded-lg border border-slate-200 bg-forest-50 px-3 py-2 md:flex"
+                            :title="sensorStatus.detail"
                         >
                             <KioskIcon
                                 name="cpu"
@@ -1087,6 +1091,15 @@ function reset(): void {
                                     />
                                     Menyiapkan sensor wajah
                                 </p>
+                                <p
+                                    v-else-if="modelsReady && backend === 'cpu'"
+                                    class="max-w-sm rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800"
+                                    role="status"
+                                >
+                                    Pemindaian berjalan di CPU sehingga lambat.
+                                    Aktifkan akselerasi hardware (GPU/WebGL) di
+                                    browser kiosk.
+                                </p>
                             </div>
 
                             <!-- Camera / video panel -->
@@ -1107,11 +1120,6 @@ function reset(): void {
                                         muted
                                         playsinline
                                         class="h-full w-full scale-x-[-1] object-cover"
-                                    />
-
-                                    <!-- Vignette -->
-                                    <div
-                                        class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_55%,rgba(15,23,42,0.35))]"
                                     />
 
                                     <!-- Full-screen top bar -->
@@ -1154,150 +1162,56 @@ function reset(): void {
                                         </button>
                                     </div>
 
-                                    <!-- Reticle overlay -->
+                                    <!-- Face guide: one oval; the surroundings are dimmed -->
                                     <div
-                                        class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden"
+                                        v-if="cameraFullScreen"
+                                        class="pointer-events-none absolute inset-0 flex items-center justify-center pt-8 pb-36 sm:pb-40"
                                     >
                                         <div
-                                            class="absolute inset-4 sm:inset-8"
-                                        >
-                                            <span
-                                                class="absolute top-0 left-0 size-10 rounded-tl-xl border-t-2 border-l-2 transition-colors duration-300"
-                                                :class="bracketClass"
-                                            />
-                                            <span
-                                                class="absolute top-0 right-0 size-10 rounded-tr-xl border-t-2 border-r-2 transition-colors duration-300"
-                                                :class="bracketClass"
-                                            />
-                                            <span
-                                                class="absolute bottom-0 left-0 size-10 rounded-bl-xl border-b-2 border-l-2 transition-colors duration-300"
-                                                :class="bracketClass"
-                                            />
-                                            <span
-                                                class="absolute right-0 bottom-0 size-10 rounded-br-xl border-r-2 border-b-2 transition-colors duration-300"
-                                                :class="bracketClass"
-                                            />
-                                        </div>
-
-                                        <!-- Scan sweep (transform only) -->
-                                        <div
-                                            v-if="
-                                                step === 'camera' &&
-                                                cameraReady &&
-                                                !isFaceLocked &&
-                                                !busy
-                                            "
-                                            class="animate-scan-sweep absolute inset-x-8 top-[10%] h-full will-change-transform"
-                                        >
-                                            <div
-                                                class="h-0.5 bg-gradient-to-r from-transparent via-forest-500 to-transparent shadow-[0_0_16px_2px_rgba(95,155,116,0.55)]"
-                                            />
-                                        </div>
-
-                                        <div
-                                            v-if="cameraFullScreen"
-                                            class="-mt-8 flex items-center justify-center"
+                                            class="relative aspect-[100/130] h-[min(60vh,110vw)] rounded-[50%] shadow-[0_0_0_100vmax_rgba(15,23,42,0.55)]"
                                         >
                                             <svg
-                                                viewBox="0 0 260 260"
-                                                class="size-[min(62vh,86vw)]"
+                                                viewBox="0 0 100 130"
+                                                preserveAspectRatio="none"
+                                                class="absolute -inset-1 size-[calc(100%+0.5rem)] overflow-visible"
                                                 aria-hidden="true"
                                             >
-                                                <circle
-                                                    cx="130"
-                                                    cy="130"
-                                                    r="122"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    stroke-width="1"
-                                                    stroke-dasharray="2 6"
-                                                    style="
-                                                        transform-origin: 130px
-                                                            130px;
-                                                    "
-                                                    class="animate-orbit-slow transition-colors duration-300"
-                                                    :class="
-                                                        isFaceLocked
-                                                            ? 'text-emerald-500/60'
-                                                            : 'text-forest-600/40'
-                                                    "
-                                                />
-                                                <circle
-                                                    cx="130"
-                                                    cy="130"
-                                                    :r="ORBIT_LOCK_RADIUS"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    stroke-width="2"
-                                                    :class="
-                                                        isFaceLocked
-                                                            ? 'text-emerald-500/20'
-                                                            : 'text-slate-900/10'
-                                                    "
-                                                />
-                                                <circle
-                                                    cx="130"
-                                                    cy="130"
-                                                    :r="ORBIT_LOCK_RADIUS"
+                                                <ellipse
+                                                    cx="50"
+                                                    cy="65"
+                                                    rx="50"
+                                                    ry="65"
                                                     fill="none"
                                                     stroke="currentColor"
                                                     stroke-width="3"
-                                                    stroke-linecap="round"
-                                                    :stroke-dasharray="
-                                                        ORBIT_LOCK_CIRCUMFERENCE
-                                                    "
-                                                    :stroke-dashoffset="
-                                                        lockStrokeOffset
-                                                    "
-                                                    transform="rotate(-90 130 130)"
-                                                    class="text-emerald-600 transition-[stroke-dashoffset] duration-200"
-                                                />
-                                                <ellipse
-                                                    cx="130"
-                                                    cy="122"
-                                                    rx="56"
-                                                    ry="72"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    stroke-width="1.5"
-                                                    stroke-dasharray="6 6"
+                                                    vector-effect="non-scaling-stroke"
                                                     class="transition-colors duration-300"
                                                     :class="
-                                                        isFaceLocked
-                                                            ? 'text-emerald-700'
-                                                            : 'text-forest-700/70'
+                                                        isFaceLocked || busy
+                                                            ? 'text-emerald-400/40'
+                                                            : 'text-white/80'
                                                     "
                                                 />
-                                                <g
+                                                <path
+                                                    d="M50 0 A50 65 0 1 1 49.99 0"
+                                                    pathLength="1"
+                                                    fill="none"
                                                     stroke="currentColor"
-                                                    stroke-width="2"
-                                                    class="text-forest-600/60"
-                                                >
-                                                    <line
-                                                        x1="130"
-                                                        y1="2"
-                                                        x2="130"
-                                                        y2="16"
-                                                    />
-                                                    <line
-                                                        x1="130"
-                                                        y1="244"
-                                                        x2="130"
-                                                        y2="258"
-                                                    />
-                                                    <line
-                                                        x1="2"
-                                                        y1="130"
-                                                        x2="16"
-                                                        y2="130"
-                                                    />
-                                                    <line
-                                                        x1="244"
-                                                        y1="130"
-                                                        x2="258"
-                                                        y2="130"
-                                                    />
-                                                </g>
+                                                    stroke-width="5"
+                                                    stroke-linecap="round"
+                                                    vector-effect="non-scaling-stroke"
+                                                    stroke-dasharray="1"
+                                                    :stroke-dashoffset="
+                                                        busy && !capturing
+                                                            ? 0
+                                                            : 1 - holdProgress
+                                                    "
+                                                    class="text-emerald-400 transition-[stroke-dashoffset] duration-200"
+                                                    :class="{
+                                                        'animate-signal-blink':
+                                                            busy && !capturing,
+                                                    }"
+                                                />
                                             </svg>
                                         </div>
                                     </div>
@@ -1318,29 +1232,6 @@ function reset(): void {
                                         </p>
                                     </div>
 
-                                    <!-- Verifying -->
-                                    <div
-                                        v-if="busy && step === 'camera'"
-                                        class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-white/85"
-                                    >
-                                        <span
-                                            class="relative flex size-16 items-center justify-center"
-                                        >
-                                            <span
-                                                class="animate-orbit-reverse absolute inset-0 rounded-full border-2 border-emerald-500/15 border-t-emerald-500"
-                                            />
-                                            <KioskIcon
-                                                name="scan-face"
-                                                class="size-6 text-emerald-700"
-                                            />
-                                        </span>
-                                        <p
-                                            class="font-mono text-xs tracking-[0.2em] text-emerald-800 uppercase"
-                                        >
-                                            Memverifikasi wajah
-                                        </p>
-                                    </div>
-
                                     <!-- Full-screen bottom HUD -->
                                     <div
                                         v-if="cameraFullScreen"
@@ -1349,33 +1240,14 @@ function reset(): void {
                                         <div
                                             class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white/95 p-4"
                                         >
-                                            <div
-                                                v-if="!capturing"
-                                                class="flex items-center justify-between font-mono text-[10px] tracking-[0.2em] text-slate-500 uppercase"
-                                            >
-                                                <span>Kunci wajah</span>
-                                                <span class="tabular-nums">
-                                                    {{ holdPercent }}%
-                                                </span>
-                                            </div>
-                                            <div
-                                                v-if="!capturing"
-                                                class="mt-2 h-1 overflow-hidden rounded-full bg-slate-200/80"
-                                                role="progressbar"
-                                                aria-valuemin="0"
-                                                aria-valuemax="100"
-                                                :aria-valuenow="holdPercent"
-                                            >
-                                                <div
-                                                    class="h-full w-full origin-left rounded-full bg-gradient-to-r from-forest-500 to-emerald-500 transition-transform duration-200"
-                                                    :style="{
-                                                        transform: `scaleX(${holdProgress})`,
-                                                    }"
-                                                />
-                                            </div>
                                             <p
-                                                class="mt-3 text-center text-base font-medium text-slate-900"
+                                                class="flex items-center justify-center gap-2.5 text-center text-base font-medium text-slate-900 sm:text-lg"
                                             >
+                                                <KioskIcon
+                                                    v-if="busy"
+                                                    name="loader-circle"
+                                                    class="size-5 shrink-0 animate-spin text-emerald-600"
+                                                />
                                                 {{ message }}
                                             </p>
                                             <p

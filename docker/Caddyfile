@@ -34,6 +34,13 @@
 		root * "{$APP_PUBLIC_PATH}"
 		encode @compressible zstd br gzip
 
+		# Aset build ber-hash tidak pernah berubah; model wajah (~7 MB) jarang berubah.
+		# Cache panjang membuat kiosk tidak mengunduh ulang saat halaman dibuka lagi.
+		@hashed path /build/assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@models path /models/*
+		header @models Cache-Control "public, max-age=2592000"
+
 		@reverb path /app /app/* /apps /apps/*
 		reverse_proxy @reverb {$REVERB_INTERNAL_HOST:reverb}:{$REVERB_INTERNAL_PORT:8080}
 

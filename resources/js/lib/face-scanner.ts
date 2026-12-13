@@ -1,7 +1,8 @@
-import * as faceapi from '@vladmandic/face-api';
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { ShallowRef } from 'vue';
 import { connectCameraStream } from '@/lib/camera-stream';
+import { loadFaceApi } from '@/lib/face-api';
+import type { FaceApiModule } from '@/lib/face-api';
 import { evaluateFaceGuide } from '@/lib/face-guide';
 import {
     averageDescriptors,
@@ -66,13 +67,13 @@ function cameraErrorMessage(error: unknown): string {
     }
 }
 
-const faceTf = faceapi.tf as unknown as {
+type FaceTf = {
     setBackend(name: string): Promise<boolean>;
     getBackend(): string;
     ready(): Promise<void>;
 };
 
-async function loadFaceModels(): Promise<void> {
+async function loadFaceModels(faceapi: FaceApiModule): Promise<void> {
     await Promise.all([
         faceapi.nets.tinyFaceDetector.loadFromUri('/models/face-api'),
         faceapi.nets.faceLandmark68Net.loadFromUri('/models/face-api'),
@@ -81,10 +82,12 @@ async function loadFaceModels(): Promise<void> {
 }
 
 /**
- * Memilih backend WebGL bila tersedia (CPU sebagai cadangan), memuat model, lalu
- * melakukan pemanasan agar pemindaian pertama tidak lambat.
+ * Memuat library, memilih backend WebGL bila tersedia (CPU sebagai cadangan),
+ * memuat model, lalu melakukan pemanasan agar pemindaian pertama tidak lambat.
  */
 async function initializeFaceRecognition(): Promise<FaceBackend> {
+    const faceapi = await loadFaceApi();
+    const faceTf = faceapi.tf as unknown as FaceTf;
     let usingWebGl = false;
 
     try {
@@ -101,7 +104,7 @@ async function initializeFaceRecognition(): Promise<FaceBackend> {
     }
 
     try {
-        await loadFaceModels();
+        await loadFaceModels(faceapi);
     } catch (error) {
         if (!usingWebGl) {
             throw error;
@@ -109,7 +112,7 @@ async function initializeFaceRecognition(): Promise<FaceBackend> {
 
         await faceTf.setBackend('cpu');
         await faceTf.ready();
-        await loadFaceModels();
+        await loadFaceModels(faceapi);
     }
 
     await warmUpFaceModels();
@@ -160,6 +163,10 @@ export function useFaceScanner(
     const cameraError = ref<string | null>(null);
     const holdProgress = ref(0);
     const backend = ref<FaceBackend | null>(null);
+    /** Lama muat library + model + pemanasan (ms); null sebelum siap. */
+    const initMs = ref<number | null>(null);
+    /** Lama pengambilan descriptor terakhir (ms); null sebelum ada pemindaian. */
+    const lastScanMs = ref<number | null>(null);
     const stream = shallowRef<MediaStream | null>(null);
 
     let holdStartedAt: number | null = null;
@@ -168,10 +175,15 @@ export function useFaceScanner(
 
     onMounted(() => {
         cancelIdleStart = whenBrowserIdle(() => {
+            const initStartedAt = performance.now();
+
             ensureFaceRecognition()
                 .then((activeBackend) => {
                     if (!disposed) {
                         backend.value = activeBackend;
+                        initMs.value = Math.round(
+                            performance.now() - initStartedAt,
+                        );
                         modelsReady.value = true;
                         modelError.value = null;
                     }
@@ -245,8 +257,10 @@ export function useFaceScanner(
             stream.value = await navigator.mediaDevices.getUserMedia({
                 video: {
                     facingMode: 'user',
-                    width: { ideal: isPortraitScreen ? 720 : 1280 },
-                    height: { ideal: isPortraitScreen ? 1280 : 720 },
+                    // Detektor hanya memakai 224-416 px; resolusi lebih tinggi
+                    // hanya menambah beban decode dan ukuran foto.
+                    width: { ideal: isPortraitScreen ? 480 : 640 },
+                    height: { ideal: isPortraitScreen ? 640 : 480 },
                 },
                 audio: false,
             });
@@ -288,6 +302,7 @@ export function useFaceScanner(
             const element = video.value;
 
             if (element && element.readyState >= 2 && !document.hidden) {
+                const faceapi = await loadFaceApi();
                 const detections = await faceapi.detectAllFaces(
                     element,
                     new faceapi.TinyFaceDetectorOptions({
@@ -371,6 +386,8 @@ export function useFaceScanner(
 
     /** Mengambil descriptor wajah; beberapa frame dirata-rata agar lebih stabil. */
     async function captureDescriptor(frames = 1): Promise<number[]> {
+        const faceapi = await loadFaceApi();
+        const startedAt = performance.now();
         const samples: Float32Array[] = [];
         let lastError = 'Wajah tidak terdeteksi. Hadapkan wajah ke kamera.';
 
@@ -425,6 +442,8 @@ export function useFaceScanner(
             throw new Error(lastError);
         }
 
+        lastScanMs.value = Math.round(performance.now() - startedAt);
+
         return samples.length === 1
             ? Array.from(samples[0])
             : averageDescriptors(samples);
@@ -462,6 +481,8 @@ export function useFaceScanner(
 
     return {
         backend,
+        initMs,
+        lastScanMs,
         modelsReady,
         modelError,
         cameraReady,
