@@ -148,6 +148,14 @@ const kbdBase =
 const primaryKbd = `${kbdBase} border-white/35 bg-white/15 text-white/90`;
 const secondaryKbd = `${kbdBase} border-slate-300 bg-slate-200/80 text-slate-600`;
 
+/** Posisi empat sudut bingkai panduan wajah. */
+const guideCorners = [
+    'top-0 left-0 rounded-tl-3xl border-t-2 border-l-2',
+    'top-0 right-0 rounded-tr-3xl border-t-2 border-r-2',
+    'bottom-0 left-0 rounded-bl-3xl border-b-2 border-l-2',
+    'bottom-0 right-0 rounded-br-3xl border-b-2 border-r-2',
+];
+
 /** Steps where an untouched kiosk falls back to the screensaver. */
 const IDLE_STEPS: readonly Step[] = [
     'welcome',
@@ -161,6 +169,16 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const checkInForm = useTemplateRef<HTMLFormElement>('checkInForm');
 const registerForm = useTemplateRef<HTMLFormElement>('registerForm');
 const scanner = useFaceScanner(video, canvas);
+/** Rasio frame kamera, agar video tampil utuh tanpa terpotong. */
+const videoRatio = ref(16 / 9);
+
+function updateVideoRatio(): void {
+    const element = video.value;
+
+    if (element?.videoWidth && element.videoHeight) {
+        videoRatio.value = element.videoWidth / element.videoHeight;
+    }
+}
 const {
     backend,
     initMs,
@@ -1113,28 +1131,74 @@ function reset(): void {
                                 :aria-hidden="!cameraFullScreen"
                             >
                                 <div
-                                    class="relative flex-1 overflow-hidden bg-forest-50"
+                                    class="[container-type:size] relative flex flex-1 items-center justify-center overflow-hidden bg-forest-50"
                                 >
-                                    <video
-                                        ref="video"
-                                        muted
-                                        playsinline
-                                        class="h-full w-full scale-x-[-1] object-cover"
-                                    />
+                                    <!-- Kotak seukuran frame kamera: video dan panduan wajah -->
+                                    <div
+                                        class="[container-type:size] relative overflow-hidden"
+                                        :style="{
+                                            width: `min(100cqw, 100cqh * ${videoRatio})`,
+                                            aspectRatio: videoRatio,
+                                        }"
+                                    >
+                                        <video
+                                            ref="video"
+                                            muted
+                                            playsinline
+                                            class="size-full scale-x-[-1] object-contain"
+                                            @loadedmetadata="updateVideoRatio"
+                                            @resize="updateVideoRatio"
+                                        />
+
+                                        <!-- Panduan wajah: empat sudut dan garis pindai -->
+                                        <div
+                                            v-if="cameraFullScreen"
+                                            class="pointer-events-none absolute inset-0 flex items-center justify-center pb-[12cqh]"
+                                        >
+                                            <div
+                                                class="relative aspect-[4/5] h-[min(62cqh,100cqw)] transition-[scale,color] duration-300"
+                                                :class="
+                                                    isFaceLocked || busy
+                                                        ? 'scale-95 text-emerald-400'
+                                                        : 'text-white'
+                                                "
+                                                aria-hidden="true"
+                                            >
+                                                <span
+                                                    v-for="corner in guideCorners"
+                                                    :key="corner"
+                                                    class="absolute size-10 border-current drop-shadow-[0_0_6px_rgba(15,23,42,0.35)] sm:size-14"
+                                                    :class="corner"
+                                                />
+                                                <div
+                                                    v-if="cameraReady"
+                                                    class="absolute inset-x-4 top-[10%] bottom-[10%]"
+                                                >
+                                                    <div
+                                                        class="animate-scan-sweep h-full"
+                                                    >
+                                                        <div
+                                                            class="h-px bg-gradient-to-r from-transparent via-emerald-300 to-transparent shadow-[0_0_12px_2px_rgba(110,231,183,0.6)]"
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
 
                                     <!-- Full-screen top bar -->
                                     <div
                                         v-if="cameraFullScreen"
-                                        class="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-white via-white/70 to-transparent px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-10 sm:px-8"
+                                        class="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8"
                                     >
                                         <div
-                                            class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-3.5 py-2 font-mono text-[10px] tracking-[0.18em] text-forest-800 uppercase"
+                                            class="inline-flex h-9 items-center gap-2 rounded-full bg-white px-3.5 font-mono text-[10px] tracking-[0.18em] text-slate-700 uppercase shadow-sm"
                                         >
                                             <span
-                                                class="size-2 rounded-full"
+                                                class="size-1.5 rounded-full"
                                                 :class="
                                                     isFaceLocked
-                                                        ? 'bg-emerald-400'
+                                                        ? 'bg-emerald-500'
                                                         : 'animate-signal-blink bg-forest-500'
                                                 "
                                             />
@@ -1150,7 +1214,7 @@ function reset(): void {
                                             v-if="!capturing"
                                             type="button"
                                             :disabled="busy"
-                                            class="inline-flex h-11 items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-4 text-sm font-medium text-slate-900 transition active:scale-95 disabled:opacity-50"
+                                            class="inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-medium text-slate-900 shadow-sm transition active:scale-95 disabled:opacity-50"
                                             @click="reset"
                                         >
                                             <KioskIcon
@@ -1160,60 +1224,6 @@ function reset(): void {
                                             Batal
                                             <kbd :class="secondaryKbd">Esc</kbd>
                                         </button>
-                                    </div>
-
-                                    <!-- Face guide: one oval; the surroundings are dimmed -->
-                                    <div
-                                        v-if="cameraFullScreen"
-                                        class="pointer-events-none absolute inset-0 flex items-center justify-center pt-8 pb-36 sm:pb-40"
-                                    >
-                                        <div
-                                            class="relative aspect-[100/130] h-[min(60vh,110vw)] rounded-[50%] shadow-[0_0_0_100vmax_rgba(15,23,42,0.55)]"
-                                        >
-                                            <svg
-                                                viewBox="0 0 100 130"
-                                                preserveAspectRatio="none"
-                                                class="absolute -inset-1 size-[calc(100%+0.5rem)] overflow-visible"
-                                                aria-hidden="true"
-                                            >
-                                                <ellipse
-                                                    cx="50"
-                                                    cy="65"
-                                                    rx="50"
-                                                    ry="65"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    stroke-width="3"
-                                                    vector-effect="non-scaling-stroke"
-                                                    class="transition-colors duration-300"
-                                                    :class="
-                                                        isFaceLocked || busy
-                                                            ? 'text-emerald-400/40'
-                                                            : 'text-white/80'
-                                                    "
-                                                />
-                                                <path
-                                                    d="M50 0 A50 65 0 1 1 49.99 0"
-                                                    pathLength="1"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    stroke-width="5"
-                                                    stroke-linecap="round"
-                                                    vector-effect="non-scaling-stroke"
-                                                    stroke-dasharray="1"
-                                                    :stroke-dashoffset="
-                                                        busy && !capturing
-                                                            ? 0
-                                                            : 1 - holdProgress
-                                                    "
-                                                    class="text-emerald-400 transition-[stroke-dashoffset] duration-200"
-                                                    :class="{
-                                                        'animate-signal-blink':
-                                                            busy && !capturing,
-                                                    }"
-                                                />
-                                            </svg>
-                                        </div>
                                     </div>
 
                                     <!-- Camera starting -->
@@ -1235,13 +1245,13 @@ function reset(): void {
                                     <!-- Full-screen bottom HUD -->
                                     <div
                                         v-if="cameraFullScreen"
-                                        class="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 bg-gradient-to-t from-white via-white/90 to-transparent px-4 pt-14 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+                                        class="absolute inset-x-0 bottom-0 z-20 flex flex-col items-center gap-3 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
                                     >
                                         <div
-                                            class="w-full max-w-xl rounded-2xl border border-slate-200 bg-white/95 p-4"
+                                            class="relative w-full max-w-md overflow-hidden rounded-2xl bg-white px-5 py-4 shadow-lg shadow-slate-900/10"
                                         >
                                             <p
-                                                class="flex items-center justify-center gap-2.5 text-center text-base font-medium text-slate-900 sm:text-lg"
+                                                class="flex items-center justify-center gap-2.5 text-center text-base font-medium text-slate-900"
                                             >
                                                 <KioskIcon
                                                     v-if="busy"
@@ -1258,6 +1268,21 @@ function reset(): void {
                                             >
                                                 Menyiapkan sensor wajah...
                                             </p>
+                                            <!-- Progres penguncian wajah -->
+                                            <div
+                                                class="absolute inset-x-0 bottom-0 h-1 bg-slate-100"
+                                            >
+                                                <div
+                                                    class="h-full origin-left bg-emerald-500 transition-transform duration-200"
+                                                    :class="{
+                                                        'animate-signal-blink':
+                                                            busy && !capturing,
+                                                    }"
+                                                    :style="{
+                                                        transform: `scaleX(${busy && !capturing ? 1 : holdProgress})`,
+                                                    }"
+                                                />
+                                            </div>
                                         </div>
 
                                         <div

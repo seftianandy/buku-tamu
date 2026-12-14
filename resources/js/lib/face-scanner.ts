@@ -26,6 +26,7 @@ const GUIDE_INPUT_SIZE_BY_BACKEND = {
 /** Kamera kembali ke layar awal jika tidak ada wajah selama durasi ini. */
 const CAMERA_IDLE_TIMEOUT_MS = 45_000;
 const CAPTURE_FRAME_GAP_MS = 120;
+const PHOTO_MAX_SIDE = 640;
 
 const MODEL_ERROR_MESSAGE =
     'Pengenalan wajah gagal dimuat. Kamera tetap bisa dinyalakan, tetapi pemindaian belum tersedia. Muat ulang halaman untuk mencoba lagi.';
@@ -252,15 +253,13 @@ export function useFaceScanner(
                 );
             }
 
-            const isPortraitScreen = window.innerHeight > window.innerWidth;
-
             stream.value = await navigator.mediaDevices.getUserMedia({
                 video: {
                     facingMode: 'user',
-                    // Detektor hanya memakai 224-416 px; resolusi lebih tinggi
-                    // hanya menambah beban decode dan ukuran foto.
-                    width: { ideal: isPortraitScreen ? 480 : 640 },
-                    height: { ideal: isPortraitScreen ? 640 : 480 },
+                    // 16:9 mengikuti sensor kamera umumnya, sehingga bidang
+                    // pandang tidak dipotong seperti pada permintaan 4:3 / 3:4.
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
                 },
                 audio: false,
             });
@@ -319,17 +318,11 @@ export function useFaceScanner(
                 }
 
                 const now = Date.now();
-                const viewport =
-                    element.clientWidth > 0 && element.clientHeight > 0
-                        ? {
-                              width: element.clientWidth,
-                              height: element.clientHeight,
-                          }
-                        : undefined;
                 const feedback = evaluateFaceGuide(
                     detections.map((detection) => detection.box),
                     { width: element.videoWidth, height: element.videoHeight },
-                    viewport,
+                    // Seluruh frame ditampilkan, jadi area terlihat = frame video.
+                    { width: element.videoWidth, height: element.videoHeight },
                 );
 
                 if (detections.length > 0) {
@@ -458,8 +451,12 @@ export function useFaceScanner(
             throw new Error('Kamera belum siap.');
         }
 
-        target.width = element.videoWidth || 640;
-        target.height = element.videoHeight || 480;
+        const width = element.videoWidth || 640;
+        const height = element.videoHeight || 480;
+        const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(width, height));
+
+        target.width = Math.round(width * scale);
+        target.height = Math.round(height * scale);
         target
             .getContext('2d')
             ?.drawImage(element, 0, 0, target.width, target.height);
