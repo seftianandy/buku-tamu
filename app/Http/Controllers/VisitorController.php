@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CheckInMethod;
+use App\Events\QueueChanged;
+use App\Events\QueueUpdated;
 use App\Http\Requests\ManualCheckInRequest;
 use App\Http\Requests\VisitorUpdateRequest;
 use App\Http\Resources\VisitResource;
@@ -158,9 +160,17 @@ class VisitorController extends Controller
 
     public function destroy(Visitor $visitor): RedirectResponse
     {
+        $departmentIds = $visitor->visits()
+            ->pluck('department_id')
+            ->map(fn (int|string $id): int => (int) $id)
+            ->all();
+
         $this->deletePhoto($visitor);
 
         $visitor->delete();
+
+        QueueUpdated::dispatch();
+        QueueChanged::dispatch($departmentIds);
 
         $this->toastSuccess('Tamu dan seluruh riwayat kunjungannya dihapus.');
 

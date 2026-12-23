@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import KioskIcon from '@/components/kiosk/KioskIcon.vue';
 import KioskSpaceBackdrop from '@/components/kiosk/KioskSpaceBackdrop.vue';
@@ -13,6 +13,7 @@ const props = defineProps<{
 }>();
 
 const STATUS_POLL_INTERVAL_MS = 5_000;
+const RETURN_SECONDS = 10;
 
 const statusConfig = {
     waiting: {
@@ -41,9 +42,16 @@ const statusConfig = {
 } as const;
 
 const visit = ref<Visit>(props.visit);
+const missing = ref(false);
+const returnIn = ref(RETURN_SECONDS);
 const status = computed(() => statusConfig[visit.value.status]);
 
 let pollTimer: number | undefined;
+let returnTimer: number | undefined;
+
+function goHome(): void {
+    router.visit(kiosk());
+}
 
 function formatTime(value: string | null): string {
     if (!value) {
@@ -56,11 +64,35 @@ function formatTime(value: string | null): string {
     });
 }
 
+function handleMissing(): void {
+    if (missing.value) {
+        return;
+    }
+
+    missing.value = true;
+    window.clearInterval(pollTimer);
+    returnIn.value = RETURN_SECONDS;
+    returnTimer = window.setInterval(() => {
+        returnIn.value -= 1;
+
+        if (returnIn.value <= 0) {
+            window.clearInterval(returnTimer);
+            goHome();
+        }
+    }, 1000);
+}
+
 async function refreshStatus(): Promise<void> {
     try {
         const response = await fetch(statusData.url({ token: props.token }), {
             headers: { Accept: 'application/json' },
         });
+
+        if (response.status === 404) {
+            handleMissing();
+
+            return;
+        }
 
         if (response.ok) {
             visit.value = (await response.json()) as Visit;
@@ -70,14 +102,26 @@ async function refreshStatus(): Promise<void> {
     }
 }
 
+function handleKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' || event.key === 'Enter' || event.key === 'Backspace') {
+        event.preventDefault();
+        goHome();
+    }
+}
+
 onMounted(() => {
+    window.addEventListener('keydown', handleKeydown);
     pollTimer = window.setInterval(
         () => void refreshStatus(),
         STATUS_POLL_INTERVAL_MS,
     );
 });
 
-onBeforeUnmount(() => window.clearInterval(pollTimer));
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', handleKeydown);
+    window.clearInterval(pollTimer);
+    window.clearInterval(returnTimer);
+});
 </script>
 
 <template>
@@ -129,6 +173,35 @@ onBeforeUnmount(() => window.clearInterval(pollTimer));
             </p>
 
             <div
+                v-if="missing"
+                class="animate-hud-enter relative mt-6 w-full overflow-hidden rounded-[1.75rem] border border-amber-500/20 bg-white/95 p-8 text-center text-slate-800 shadow-[0_40px_120px_-50px_rgba(37,82,56,0.35),0_1px_2px_rgba(15,23,42,0.04)] md:p-10"
+            >
+                <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500" />
+                <div class="mx-auto flex size-16 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/10 text-amber-700">
+                    <KioskIcon name="triangle-alert" class="size-7" />
+                </div>
+                <p class="mt-6 font-mono text-[11px] tracking-[0.3em] text-amber-600 uppercase">
+                    Data tidak tersedia
+                </p>
+                <h1 class="mt-3 text-2xl font-semibold tracking-tight text-slate-900">Kunjungan tidak ditemukan</h1>
+                <p class="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate-500">
+                    Data kunjungan ini sudah tidak tersedia. Silakan kembali ke kiosk untuk check-in baru.
+                </p>
+                <div class="mt-8 flex flex-col items-center gap-3">
+                    <Link
+                        :href="kiosk()"
+                        class="inline-flex h-12 items-center justify-center rounded-xl bg-gradient-to-r from-forest-500 to-forest-700 px-6 text-sm font-semibold text-white"
+                    >
+                        Kembali ke kiosk
+                    </Link>
+                    <p class="font-mono text-[10px] tracking-[0.16em] text-slate-500 uppercase">
+                        Esc / Enter / Backspace kembali · otomatis {{ returnIn }} detik
+                    </p>
+                </div>
+            </div>
+
+            <div
+                v-else
                 class="animate-hud-enter relative mt-6 w-full overflow-hidden rounded-[1.75rem] border border-slate-200 bg-white/95 p-6 text-slate-800 shadow-[0_40px_120px_-50px_rgba(37,82,56,0.35),0_1px_2px_rgba(15,23,42,0.04)] md:p-10"
             >
                 <div

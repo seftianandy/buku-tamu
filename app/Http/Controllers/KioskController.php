@@ -234,6 +234,10 @@ class KioskController extends Controller
     {
         $visit = $this->visitByToken($token);
 
+        if (! $visit) {
+            return response()->json(['message' => 'Kunjungan tidak ditemukan.'], 404);
+        }
+
         if (! $visit->visit_date->isToday()) {
             return response()->json(['message' => 'Nomor antrean sudah tidak berlaku.'], 409);
         }
@@ -254,24 +258,36 @@ class KioskController extends Controller
         return response()->json(['id' => $job->id, 'status' => $job->status->value], 201);
     }
 
-    public function status(string $token): Response
+    public function status(string $token): Response|RedirectResponse
     {
+        $visit = $this->visitByToken($token);
+
+        if (! $visit) {
+            return redirect()->route('kiosk');
+        }
+
         return Inertia::render('kiosk/status', [
-            'visit' => (new VisitResource($this->visitByToken($token)))->resolve(request()),
+            'visit' => (new VisitResource($visit))->resolve(request()),
             'token' => $token,
         ]);
     }
 
     public function statusData(string $token): JsonResponse
     {
-        return response()->json((new VisitResource($this->visitByToken($token)))->resolve(request()));
+        $visit = $this->visitByToken($token);
+
+        if (! $visit) {
+            return response()->json(['message' => 'Kunjungan tidak ditemukan.'], 404);
+        }
+
+        return response()->json((new VisitResource($visit))->resolve(request()));
     }
 
-    private function visitByToken(string $token): Visit
+    private function visitByToken(string $token): ?Visit
     {
         return Visit::query()
             ->where('public_token', $token)
             ->with(['visitor', 'department'])
-            ->firstOrFail();
+            ->first();
     }
 }

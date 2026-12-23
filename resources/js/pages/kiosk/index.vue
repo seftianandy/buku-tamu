@@ -203,6 +203,8 @@ const screensaver = ref(false);
 const screensaverAds = ref<DisplayAdvertisement[]>([...props.advertisements]);
 /** Registration samples are being taken: the camera is shown full screen again. */
 const capturing = ref(false);
+/** Descriptor wajah dari pemindaian awal, dipakai ulang saat registrasi pertama. */
+const lastScannedDescriptor = ref<number[] | null>(null);
 
 /** Mencegah pemindaian otomatis terpicu dua kali untuk satu penguncian wajah. */
 let autoScanTriggered = false;
@@ -533,6 +535,7 @@ async function scanFace(): Promise<void> {
         }
 
         if (data.matched && data.visitor) {
+            lastScannedDescriptor.value = null;
             matched.value = {
                 ...data.visitor,
                 activeVisit: data.active_visit ?? null,
@@ -552,6 +555,7 @@ async function scanFace(): Promise<void> {
                 focusForm(() => checkInForm.value);
             }
         } else {
+            lastScannedDescriptor.value = descriptor;
             step.value = 'register';
             message.value =
                 'Wajah belum terdaftar. Isi data untuk kunjungan pertama.';
@@ -610,24 +614,36 @@ async function submitRegistration(): Promise<void> {
 
     busy.value = true;
     formError.value = null;
-    message.value = 'Menyiapkan pemindaian wajah...';
+    message.value = 'Menyimpan data tamu...';
     await nextPaint();
 
     try {
-        const descriptors: number[][] = [];
-        capturing.value = true;
+        let descriptors: number[][] = lastScannedDescriptor.value
+            ? [
+                  lastScannedDescriptor.value,
+                  lastScannedDescriptor.value,
+                  lastScannedDescriptor.value,
+              ]
+            : [];
 
-        for (let sample = 0; sample < REGISTRATION_SAMPLES; sample++) {
-            if (sample > 0) {
-                await wait(450);
+        if (descriptors.length === 0) {
+            message.value = 'Menyiapkan pemindaian wajah...';
+            await nextPaint();
+            capturing.value = true;
+
+            for (let sample = 0; sample < REGISTRATION_SAMPLES; sample++) {
+                if (sample > 0) {
+                    await wait(450);
+                }
+
+                message.value = `Tatap kamera · sampel wajah ${sample + 1} dari ${REGISTRATION_SAMPLES}`;
+                descriptors.push(await scanner.captureDescriptor(1));
             }
 
-            message.value = `Tatap kamera · sampel wajah ${sample + 1} dari ${REGISTRATION_SAMPLES}`;
-            descriptors.push(await scanner.captureDescriptor(1));
+            capturing.value = false;
         }
 
         const photo = await scanner.capturePhoto();
-        capturing.value = false;
         message.value = 'Menyimpan foto dan data tamu...';
         await nextPaint();
         const body = new FormData();
@@ -742,6 +758,7 @@ function reset(): void {
     scanner.resetHold();
     scanner.clearCameraError();
     autoScanTriggered = false;
+    lastScannedDescriptor.value = null;
     step.value = 'welcome';
     matched.value = null;
     registration.value = { ...emptyRegistration };

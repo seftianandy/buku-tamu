@@ -10,5 +10,5 @@ export function useVisitRealtime(onChange: () => void) {
             : `department.${auth.user?.department_id}`;
     const handler = useCallback(() => onChange(), [onChange]);
 
-    useEcho(channel, ['VisitCheckedIn', 'VisitStatusChanged'], handler);
+    useEcho(channel, ['VisitCheckedIn', 'VisitStatusChanged', 'QueueChanged'], handler);
 }
